@@ -70,7 +70,10 @@ try {
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         }
         'quick' {
-            node scripts/build.mjs --quick
+            $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER = 'link.exe'
+            cargo build --locked --profile quick --config 'profile.quick.debug=false' --config 'profile.quick.strip=true' --config 'profile.quick.package.windows.opt-level=2' -j $Jobs -p argus-service --bins
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            cargo build --locked --profile quick --config 'profile.quick.debug=false' --config 'profile.quick.strip=true' --config 'profile.quick.package.windows.opt-level=2' -j $Jobs -p argus --bin argus
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         }
         'release' {
