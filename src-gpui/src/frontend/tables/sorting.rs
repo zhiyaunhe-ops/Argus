@@ -135,7 +135,11 @@ impl SortColumn {
             Page::Startup => StartupSort::of_field(field).map(SortColumn::Startup),
             Page::Network => ConnectionSort::of_field(field).map(SortColumn::Connection),
             Page::History => HistorySort::of_field(field).map(SortColumn::History),
-            Page::Performance | Page::Components | Page::Settings | Page::About => None,
+            Page::Performance
+            | Page::Background
+            | Page::Components
+            | Page::Settings
+            | Page::About => None,
         }
     }
 
@@ -201,7 +205,11 @@ impl Sort {
             Page::Startup => (SortColumn::Startup(StartupSort::Name), false),
             Page::Network => (SortColumn::Connection(ConnectionSort::LocalPort), false),
             Page::History => (SortColumn::History(HistorySort::Cpu), true),
-            Page::Performance | Page::Components | Page::Settings | Page::About => return None,
+            Page::Performance
+            | Page::Background
+            | Page::Components
+            | Page::Settings
+            | Page::About => return None,
         };
         Some(Sort { key, descending })
     }
@@ -231,6 +239,7 @@ impl Sort {
             Page::History => SortColumn::History(HistorySort::of_id(id)?),
             Page::Processes
             | Page::Performance
+            | Page::Background
             | Page::Components
             | Page::Settings
             | Page::About => return None,
@@ -315,7 +324,12 @@ impl Sorts {
                 SortColumn::Connection(self.connections.0),
                 self.connections.1,
             ),
-            Page::Performance | Page::History | Page::Components | Page::Settings | Page::About => {
+            Page::Performance
+            | Page::History
+            | Page::Background
+            | Page::Components
+            | Page::Settings
+            | Page::About => {
                 return None;
             }
         };

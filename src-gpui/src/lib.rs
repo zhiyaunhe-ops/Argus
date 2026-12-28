@@ -67,6 +67,8 @@ use std::{
 
 static NETWORK_OWNED: AtomicBool = AtomicBool::new(false);
 static NETWORK_SESSION: OnceLock<String> = OnceLock::new();
+static PORTTRAY_API: std::sync::Mutex<Option<argus_background::LocalApiServer>> =
+    std::sync::Mutex::new(None);
 /// The name of the network ETW session. Such names are the machine's, while
 /// Argus runs once in each logon session: without the session in the name, two
 /// elevated instances would each take the other's for one left behind by a
@@ -512,6 +514,11 @@ pub fn run() -> anyhow::Result<()> {
         settings::apply_graphics_settings(&recovery);
     }
     ui_stall::install();
+    if !options.test
+        && let Ok(mut guard) = PORTTRAY_API.lock()
+    {
+        *guard = Some(argus_background::LocalApiServer::start());
+    }
     let output = argus_core::diagnostics::startup_phase("graphics.event-loop", || {
         frontend::run(host.clone(), options, language_plugin)
     });
@@ -541,6 +548,9 @@ pub(crate) fn exit_now(host: &Host) -> ! {
 }
 
 pub fn shutdown_all(host: &native_runtime::HostServices) {
+    if let Ok(mut guard) = PORTTRAY_API.lock() {
+        let _ = guard.take();
+    }
     memory_report::finish();
     graphics_startup::finish();
     language_plugins::finish();

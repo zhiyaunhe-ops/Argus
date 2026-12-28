@@ -758,6 +758,7 @@ impl Desktop {
                 | Page::Components
                 | Page::About
                 | Page::History
+                | Page::Background
                 | Page::Settings
         );
         let visible = self.host.get_window("main").is_some_and(|window| {
@@ -1062,6 +1063,7 @@ impl Desktop {
             Page::Settings => self.poll_settings(window, cx),
             Page::About => self.poll_about(window, cx),
             Page::History => self.load_history(window, cx),
+            Page::Background => self.poll_background(window, cx),
             _ => {}
         }
     }
@@ -1700,6 +1702,7 @@ impl Desktop {
                 return self.history_command(command, window, cx);
             }
             FrontendAction::History(command) => self.history_command(command, window, cx),
+            FrontendAction::BackgroundGroup(group) => self.select_background_group(group, cx),
             FrontendAction::CloseOverlay => self.close_overlay(window, cx),
             FrontendAction::Confirm => self.confirm_dialog(window, cx),
         }
@@ -1744,7 +1747,11 @@ impl Desktop {
             .is_focused(window);
         let section_searching = self.section_searching(window, cx);
         let history_searching = self.history_searching(window, cx);
-        let typing = searching || section_searching || self.other_input_focused(window, cx);
+        let background_searching = self.background_searching(window, cx);
+        let typing = searching
+            || section_searching
+            || background_searching
+            || self.other_input_focused(window, cx);
         if key == "escape" {
             if self.process.picking_window {
                 self.cancel_window_pick(cx);
@@ -1767,6 +1774,12 @@ impl Desktop {
                 && (history_searching || !self.history_search_query(cx).is_empty())
             {
                 self.clear_history_search(window, cx);
+                self.nav.focus.focus(window, cx);
+                cx.notify();
+            } else if self.nav.page == Page::Background
+                && (background_searching || !self.background.query.is_empty())
+            {
+                self.clear_background_search(window, cx);
                 self.nav.focus.focus(window, cx);
                 cx.notify();
             } else if searching || !self.process.query.is_empty() {
@@ -1810,14 +1823,19 @@ impl Desktop {
             cx.stop_propagation();
             return;
         }
+        if self.nav.page == Page::Background && key == "f5" && !m.control && !m.alt && !m.platform {
+            self.refresh_background(window, cx);
+            cx.stop_propagation();
+            return;
+        }
         if m.control && !m.alt && !m.shift && !m.platform {
-            if let Ok(index) = key.parse::<usize>()
-                && index > 0
-                && index <= PAGES.len()
-            {
-                self.act(FrontendAction::Page(PAGES[index - 1].0), window, cx);
-                cx.stop_propagation();
-                return;
+            if let Ok(digit) = key.parse::<usize>() {
+                let index = if digit == 0 { 10 } else { digit };
+                if index > 0 && index <= PAGES.len() {
+                    self.act(FrontendAction::Page(PAGES[index - 1].0), window, cx);
+                    cx.stop_propagation();
+                    return;
+                }
             }
             if key == "f" {
                 self.focus_page_search(window, cx);
@@ -1852,6 +1870,11 @@ impl Desktop {
             return;
         }
         if typing {
+            return;
+        }
+        if self.nav.page == Page::Background && key == "enter" {
+            self.activate_background_selected(window, cx);
+            cx.stop_propagation();
             return;
         }
         let list_page = self.nav.page.is_list();
@@ -2204,6 +2227,9 @@ impl Desktop {
             }
             SearchTarget::HistoryTable => {
                 self.focus_history_search(window, cx);
+            }
+            SearchTarget::Background => {
+                self.focus_background_search(window, cx);
             }
             SearchTarget::Processes => {
                 if self.nav.page != Page::Processes {

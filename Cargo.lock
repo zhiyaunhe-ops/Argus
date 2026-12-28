@@ -113,6 +113,7 @@ version = "0.10.0"
 dependencies = [
  "anyhow",
  "argus-app",
+ "argus-background",
  "argus-core",
  "argus-fuzz",
  "argus-gpui",
@@ -164,6 +165,18 @@ dependencies = [
  "time",
  "windows 0.101.0",
  "zeroize",
+]
+
+[[package]]
+name = "argus-background"
+version = "0.10.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "time",
+ "url",
+ "windows 0.101.0",
+ "windows-core 0.101.0",
 ]
 
 [[package]]

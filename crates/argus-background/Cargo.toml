@@ -1,0 +1,20 @@
+[package]
+name = "argus-background"
+description = "Local AI background task, port, startup, and Billion Context manager for Argus"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+time = { version = "0.3", features = ["parsing", "local-offset"] }
+url = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+windows-core = "0.101"
