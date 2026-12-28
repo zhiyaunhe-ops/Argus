@@ -151,11 +151,11 @@ mod native {
     };
     use windows::Win32::Security::Authorization::{
         ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW,
-        SDDL_REVISION_1,
+        ConvertStringSidToSidW, SDDL_REVISION_1, SE_KERNEL_OBJECT, SetSecurityInfo,
     };
     use windows::Win32::Security::{
-        GetTokenInformation, PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER,
-        TokenUser,
+        GetTokenInformation, OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID,
+        SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER, TokenUser,
     };
     use windows::Win32::Storage::FileSystem::{
         CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FlushFileBuffers, OPEN_EXISTING,
@@ -275,12 +275,15 @@ mod native {
             return;
         };
         let wide_path: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
-        // Explicitly set pipe Owner to the user's SID (elevated admin tokens otherwise
-        // default Owner to BUILTIN\Administrators, which .NET PipeOptions.CurrentUserOnly
-        // rejects) and Medium mandatory label so standard-privilege local clients (api.ps1)
-        // of the same user can connect.
-        let sddl = format!("O:{sid}D:(A;;GA;;;{sid})(A;;GA;;;SY)S:(ML;;NW;;;ME)");
+        let wide_sid: Vec<u16> = sid.encode_utf16().chain(std::iter::once(0)).collect();
+        // Restrict pipe access to the current user (plus SYSTEM) and Medium integrity so
+        // standard-privilege clients (api.ps1) can connect to an elevated Argus instance.
+        let sddl = format!("D:(A;;GA;;;{sid})(A;;GA;;;SY)S:(ML;;NW;;;ME)");
         let wide_sddl: Vec<u16> = sddl.encode_utf16().chain(std::iter::once(0)).collect();
+        // WRITE_OWNER (0x00080000) lets us set the kernel object owner to the user SID
+        // below (CreateNamedPipeW ignores Owner in SECURITY_ATTRIBUTES and defaults to
+        // BUILTIN\Administrators under an elevated token, which .NET CurrentUserOnly rejects).
+        const WRITE_OWNER_FLAG: u32 = 0x0008_0000;
 
         while !stop.load(Ordering::Acquire) {
             let mut sd = PSECURITY_DESCRIPTOR::default();
@@ -303,7 +306,7 @@ mod native {
             let pipe = unsafe {
                 CreateNamedPipeW(
                     PCWSTR(wide_path.as_ptr()),
-                    PIPE_ACCESS_DUPLEX,
+                    FILE_FLAGS_AND_ATTRIBUTES(PIPE_ACCESS_DUPLEX.0 | WRITE_OWNER_FLAG),
                     PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
                     1,
                     65536,
@@ -327,6 +330,25 @@ mod native {
                 continue;
             }
             let pipe = OwnedHandle(pipe);
+
+            // Explicitly assign Owner = current user SID so .NET PipeOptions.CurrentUserOnly accepts it.
+            let mut user_sid = PSID::default();
+            if unsafe { ConvertStringSidToSidW(PCWSTR(wide_sid.as_ptr()), &mut user_sid) }.is_ok()
+                && !user_sid.0.is_null()
+            {
+                let _ = unsafe {
+                    SetSecurityInfo(
+                        pipe.0,
+                        SE_KERNEL_OBJECT,
+                        OWNER_SECURITY_INFORMATION,
+                        Some(user_sid),
+                        None,
+                        None,
+                        None,
+                    )
+                };
+                let _ = unsafe { LocalFree(Some(HLOCAL(user_sid.0))) };
+            }
 
             let connected = unsafe { ConnectNamedPipe(pipe.0, None) };
             let is_connected = connected.is_ok()
