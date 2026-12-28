@@ -275,8 +275,11 @@ mod native {
             return;
         };
         let wide_path: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
-        // Restrict pipe access to the current user (plus SYSTEM/Admins when elevated).
-        let sddl = format!("D:(A;;GA;;;{sid})(A;;GA;;;SY)");
+        // Explicitly set pipe Owner to the user's SID (elevated admin tokens otherwise
+        // default Owner to BUILTIN\Administrators, which .NET PipeOptions.CurrentUserOnly
+        // rejects) and Medium mandatory label so standard-privilege local clients (api.ps1)
+        // of the same user can connect.
+        let sddl = format!("O:{sid}D:(A;;GA;;;{sid})(A;;GA;;;SY)S:(ML;;NW;;;ME)");
         let wide_sddl: Vec<u16> = sddl.encode_utf16().chain(std::iter::once(0)).collect();
 
         while !stop.load(Ordering::Acquire) {

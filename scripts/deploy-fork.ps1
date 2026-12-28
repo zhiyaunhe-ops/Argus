@@ -57,7 +57,7 @@ if (!$isAdmin) {
     }
     if (!$NoRelaunch) {
         Write-Host "Launching updated Argus from $targetExe..." -ForegroundColor Cyan
-        Start-Process -FilePath $targetExe -WorkingDirectory $InstallDir
+        Start-Process -FilePath 'explorer.exe' -ArgumentList "`"$targetExe`""
     }
     return
 }
