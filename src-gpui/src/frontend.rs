@@ -103,13 +103,14 @@ const DISK_RAW_HEX: &str = "diskRawHex";
 const RELEASE_HIDDEN_MINUTES: [u64; 4] = [0, 1, 10, 30];
 const DEFAULT_RELEASE_HIDDEN_MINUTES: u64 = 10;
 /// The pages in the navigation's order (`Page::ALL`), each with its icon.
-const PAGES: [(Page, &str); 9] = [
+const PAGES: [(Page, &str); 10] = [
     (Page::Processes, "ProcessesIcon"),
     (Page::Performance, "PulseIcon"),
     (Page::Services, "ServicesIcon"),
     (Page::Startup, "PowerIcon"),
     (Page::Network, "GlobeIcon"),
     (Page::History, "HistoryIcon"),
+    (Page::Background, "BotIcon"),
     (Page::Components, "ComponentsIcon"),
     (Page::Settings, "SettingsIcon"),
     (Page::About, "InfoIcon"),
@@ -255,6 +256,8 @@ pub(in crate::frontend) enum FrontendAction {
     ExportTableCsv,
     /// A command of the history page.
     History(pages::history::Command),
+    /// Switches the active sub-tab on the AI Background page.
+    BackgroundGroup(argus_background::Group),
     CloseOverlay,
     Confirm,
 }
@@ -449,6 +452,7 @@ struct Desktop {
     table_chrome: state::TableChromeState,
     nav: state::NavigationChromeState,
     overlay: state::OverlayModalState,
+    background: pages::background::BackgroundState,
 }
 impl Desktop {
     fn publish_memory(&self, cx: &App) {
@@ -770,7 +774,20 @@ impl Desktop {
                 settings_epoch: None,
             },
             overlay: state::OverlayModalState::default(),
+            background: pages::background::BackgroundState::new(window, cx),
         };
+        let bg_search = this.background.search.clone();
+        this.subscriptions.push(cx.subscribe_in(
+            &bg_search,
+            window,
+            |this, _, event, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.background.query = this.background.search.read(cx).value().to_string();
+                    this.background.table_scroll.set_offset(point(px(0.), px(0.)));
+                    cx.notify();
+                }
+            },
+        ));
         this.subscriptions.push(
             cx.subscribe_in(&search, window, |this, _, event, window, cx| match event {
                 InputEvent::Change => {

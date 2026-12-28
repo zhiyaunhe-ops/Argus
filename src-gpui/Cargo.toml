@@ -22,6 +22,7 @@ path = "src/main.rs"
 test = false
 
 [dependencies]
+argus-background = { path = "../crates/argus-background" }
 argus-core = { path = "../crates/argus-core" }
 argus-service = { path = "../crates/argus-service" }
 argus-app = { path = "../crates/argus-app" }

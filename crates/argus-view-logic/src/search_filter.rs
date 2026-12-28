@@ -27,7 +27,11 @@ impl SearchScope {
             Page::Startup => Some(Self::Startup),
             Page::Network => Some(Self::Network),
             Page::History => Some(Self::History),
-            Page::Performance | Page::Components | Page::Settings | Page::About => None,
+            Page::Performance
+            | Page::Background
+            | Page::Components
+            | Page::Settings
+            | Page::About => None,
         }
     }
 

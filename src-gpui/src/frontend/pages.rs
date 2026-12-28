@@ -1,5 +1,6 @@
 //! Page composition keeps domain queries separate from native widgets.
 mod about;
+pub(in crate::frontend) mod background;
 pub(in crate::frontend) mod components;
 mod details;
 pub(in crate::frontend) mod history;
@@ -203,6 +204,7 @@ impl Desktop {
             }
             Page::Performance => self.performance_view(window, cx),
             Page::History => self.history_view(window, cx),
+            Page::Background => self.background_view(window, cx),
             Page::Components => self.components_view(window, cx),
             Page::Settings => self.settings_view(window, cx),
             Page::About => self.about_view(window, cx),

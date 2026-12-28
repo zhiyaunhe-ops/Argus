@@ -10,6 +10,8 @@ pub enum SearchTarget {
     SectionRail,
     /// Stay on the history page and focus its process table's search box.
     HistoryTable,
+    /// Stay on the background manager page and focus its filter box.
+    Background,
     /// Switch to the process page and focus the title bar's search box.
     Processes,
 }
@@ -24,6 +26,7 @@ pub enum Page {
     Startup,
     Network,
     History,
+    Background,
     Components,
     Settings,
     About,
@@ -31,13 +34,14 @@ pub enum Page {
 
 impl Page {
     /// Every page, in the navigation's order (Ctrl+1 and up).
-    pub const ALL: [Page; 9] = [
+    pub const ALL: [Page; 10] = [
         Page::Processes,
         Page::Performance,
         Page::Services,
         Page::Startup,
         Page::Network,
         Page::History,
+        Page::Background,
         Page::Components,
         Page::Settings,
         Page::About,
@@ -53,6 +57,7 @@ impl Page {
             Page::Startup => "startup",
             Page::Network => "network",
             Page::History => "history",
+            Page::Background => "background",
             Page::Components => "components",
             Page::Settings => "settings",
             Page::About => "about",
@@ -102,6 +107,7 @@ impl Page {
                     SearchTarget::Processes
                 }
             }
+            Page::Background => SearchTarget::Background,
             Page::Performance | Page::About => SearchTarget::Processes,
         }
     }
@@ -166,6 +172,14 @@ mod tests {
             SearchTarget::HistoryTable
         );
         assert_eq!(Page::History.search_target(false), SearchTarget::Processes);
+        assert_eq!(
+            Page::Background.search_target(true),
+            SearchTarget::Background
+        );
+        assert_eq!(
+            Page::Background.search_target(false),
+            SearchTarget::Background
+        );
         for page in [Page::Performance, Page::About] {
             assert_eq!(page.search_target(true), SearchTarget::Processes, "{page}");
             assert_eq!(page.search_target(false), SearchTarget::Processes, "{page}");

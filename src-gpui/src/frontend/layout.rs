@@ -500,7 +500,8 @@ impl Desktop {
             let name = &names[index];
             let chosen = index == selected;
             let control = SharedString::from(format!("page-nav-{page}"));
-            let title = tr!("shell.pageTitle", page = name.clone(), key = index + 1);
+            let shortcut_key = if index == 9 { 0 } else { index + 1 };
+            let title = tr!("shell.pageTitle", page = name.clone(), key = shortcut_key);
             let has_dot = page == Page::Settings && update_waiting;
             let dot =
                 move || has_dot.then(|| div().absolute().size(px(6.)).rounded_full().bg(p.accent));
